@@ -1,0 +1,87 @@
+# shc-mcp
+
+Control smart plugs on a Bosch Smart Home Controller from the command line, or
+let an AI assistant do it through the [Model Context Protocol](https://modelcontextprotocol.io).
+It talks to the controller directly over the local network.
+
+This is an unofficial hobby project. It is not affiliated with, endorsed by or
+supported by Bosch.
+
+> **Status:** early. Tested against a simulated controller; pairing and
+> switching have not been tried on a real one yet.
+
+## Install
+
+Requires Go 1.26 or later. In a clone of this repository, run:
+
+```sh
+go build -o shc-mcp ./cmd/shc-mcp
+```
+
+## Pair with your controller
+
+You need the controller's IP address, the system password chosen when it was
+set up, and access to the button on its front.
+
+```sh
+./shc-mcp pair --host 192.0.2.10
+```
+
+This creates a client certificate and registers it with the controller. The
+password is not stored. The certificate, its private key and the controller's
+address are kept in `~/.config/shc-mcp`. Keep the private key
+secret: with it, anyone on your network can control your devices.
+
+## Use the command line
+
+```sh
+./shc-mcp plug list
+./shc-mcp plug on "Desk lamp"
+./shc-mcp plug off "Desk lamp"
+./shc-mcp device list
+```
+
+## Use it as an MCP server
+
+`shc-mcp mcp` serves MCP on standard input and output. To add it to
+Claude Code:
+
+```sh
+claude mcp add --scope user shc -- "$PWD/shc-mcp" mcp
+```
+
+| Tool | Purpose |
+|---|---|
+| `list_smart_plugs` | List plugs with room, availability and state |
+| `set_smart_plug` | Turn one plug on or off |
+
+Switching a plug cuts or restores power to whatever is connected to it. Think
+twice before letting an assistant do that unattended.
+
+## Code layout
+
+| Package | Responsibility |
+|---|---|
+| `cmd/shc-mcp` | Entry point; only starts the command line interface |
+| `internal/cli` | Commands, one per file |
+| `internal/mcpserver` | MCP tools, one per file |
+| `internal/smarthome` | Application logic, independent of how it is called |
+| `internal/shc` | Client for the controller's local API |
+| `internal/config` | Settings and client certificate on disk |
+
+`cli` and `mcpserver` both call `smarthome`, which reaches the controller
+through an interface. Another front end, such as an HTTP API, would be one more
+package next to them.
+
+The API client is written by hand on purpose. Bosch publishes OpenAPI files, but
+[its terms](https://github.com/BoschSmartHome/bosch-shc-api-docs#terms-and-conditions)
+do not allow sharing modified or derived versions of its documentation, which
+generated code may well be.
+
+Run the tests with `go test ./...`.
+
+## License
+
+The code is under the [MIT License](LICENSE). Separately, Bosch's
+[terms](https://github.com/BoschSmartHome/bosch-shc-api-docs#terms-and-conditions)
+allow only private, non-commercial use of the controller's local API.
