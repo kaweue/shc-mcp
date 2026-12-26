@@ -53,17 +53,26 @@ func New(cfg Config) (*Client, error) {
 	if len(cfg.Certificate.Certificate) == 0 {
 		return nil, errors.New("client certificate is required")
 	}
-	tlsConfig := newTLSConfig(boschRootFingerprint, cfg.ControllerID)
-	tlsConfig.Certificates = []tls.Certificate{cfg.Certificate}
 	return &Client{
-		http: &http.Client{
-			Timeout:   requestTimeout,
-			Transport: &http.Transport{TLSClientConfig: tlsConfig},
-		},
+		http:        newHTTPClient(boschRootFingerprint, cfg.ControllerID, cfg.Certificate),
 		apiURL:      "https://" + net.JoinHostPort(cfg.Host, apiPort) + "/smarthome",
 		registerURL: "https://" + net.JoinHostPort(cfg.Host, registerPort) + "/smarthome/clients",
 		certificate: cfg.Certificate,
 	}, nil
+}
+
+func newHTTPClient(root fingerprint, controllerID string, cert tls.Certificate) *http.Client {
+	tlsConfig := newTLSConfig(root, controllerID)
+	// Controllers announce only already registered clients as accepted issuers.
+	// With tls.Config.Certificates, Go would therefore send no certificate at
+	// all when registering a new client, so always send ours.
+	tlsConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		return &cert, nil
+	}
+	return &http.Client{
+		Timeout:   requestTimeout,
+		Transport: &http.Transport{TLSClientConfig: tlsConfig},
+	}
 }
 
 // Devices returns all devices paired with the controller.

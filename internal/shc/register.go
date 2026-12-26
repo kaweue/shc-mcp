@@ -8,7 +8,10 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/pem"
+	"errors"
+	"fmt"
 	"math/big"
+	"net"
 	"net/http"
 	"time"
 )
@@ -22,6 +25,12 @@ const (
 	certificateValidity = 10 * 365 * 24 * time.Hour
 )
 
+// ErrNotInPairingMode means that the controller does not accept new clients right now.
+var ErrNotInPairingMode = errors.New("controller is not in pairing mode")
+
+// ErrWrongPassword means that the controller rejected the system password.
+var ErrWrongPassword = errors.New("controller rejected the system password")
+
 type registration struct {
 	Type        string `json:"@type"`
 	ID          string `json:"id"`
@@ -31,7 +40,8 @@ type registration struct {
 }
 
 // Register makes the controller accept this client's certificate. The
-// controller must be in pairing mode, which its front button starts.
+// controller must be in pairing mode, which its front button starts, or else
+// Register returns ErrNotInPairingMode without having sent the password.
 func (c *Client) Register(ctx context.Context, systemPassword string) error {
 	header := http.Header{}
 	header.Set("Systempassword", base64.StdEncoding.EncodeToString([]byte(systemPassword)))
@@ -39,13 +49,39 @@ func (c *Client) Register(ctx context.Context, systemPassword string) error {
 	cert := "-----BEGIN CERTIFICATE-----\r" +
 		base64.StdEncoding.EncodeToString(c.certificate.Certificate[0]) +
 		"\r-----END CERTIFICATE-----"
-	return c.do(ctx, http.MethodPost, c.registerURL, header, registration{
+	err := c.do(ctx, http.MethodPost, c.registerURL, header, registration{
 		Type:        "client",
 		ID:          clientID,
 		Name:        clientName,
 		PrimaryRole: clientRole,
 		Certificate: cert,
 	}, nil)
+	// Outside pairing mode, the controller aborts the TLS handshake with an alert.
+	var opErr *net.OpError
+	if errors.As(err, &opErr) && opErr.Op == "remote error" {
+		return fmt.Errorf("%w: %w", ErrNotInPairingMode, err)
+	}
+	var apiErr *APIError
+	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized {
+		return fmt.Errorf("%w: %w", ErrWrongPassword, err)
+	}
+	return err
+}
+
+// RegisterWhenReady calls Register at the given interval until the controller
+// is in pairing mode or ctx is done.
+func (c *Client) RegisterWhenReady(ctx context.Context, systemPassword string, interval time.Duration) error {
+	for {
+		err := c.Register(ctx, systemPassword)
+		if !errors.Is(err, ErrNotInPairingMode) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(interval):
+		}
+	}
 }
 
 // GenerateCertificate returns a new self-signed client certificate and its private key, as PEM.

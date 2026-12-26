@@ -7,8 +7,8 @@ It talks to the controller directly over the local network.
 This is an unofficial hobby project. It is not affiliated with, endorsed by or
 supported by Bosch.
 
-> **Status:** early. Tested against a simulated controller; pairing and
-> switching have not been tried on a real one yet.
+> **Status:** early. Tested with a Controller II and a compact smart plug.
+> First-generation controllers are untested.
 
 ## Install
 
@@ -26,6 +26,13 @@ set up, and access to the button on its front.
 ```sh
 ./shc-mcp pair --host 192.0.2.10
 ```
+
+When it asks you to, press the button: briefly on a Controller II, or until the
+LEDs flash on a first-generation controller.
+
+To pass the password without a prompt, add `--password 'YOUR_PASSWORD'`. Keep the
+single quotes, or the shell may change special characters. Typed that way, the
+password ends up in your shell history.
 
 This creates a client certificate and registers it with the controller. The
 password is not stored. The certificate, its private key and the controller's

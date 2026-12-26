@@ -109,3 +109,13 @@ func TestGenerateCertificate(t *testing.T) {
 		t.Errorf("not self-signed: %v", err)
 	}
 }
+
+func TestRegisterWrongPassword(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	client.certificate = tls.Certificate{Certificate: [][]byte{[]byte("certificate")}}
+	if err := client.RegisterWhenReady(t.Context(), "wrong", 0); !errors.Is(err, ErrWrongPassword) {
+		t.Errorf("got error %v, want ErrWrongPassword", err)
+	}
+}

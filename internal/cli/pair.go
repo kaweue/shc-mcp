@@ -1,11 +1,12 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"os"
+	"time"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -14,15 +15,21 @@ import (
 	"github.com/kaweue/shc-mcp/internal/shc"
 )
 
+const (
+	pairingTimeout  = 2 * time.Minute
+	pairingInterval = 2 * time.Second
+)
+
 func newPairCommand(a *app) *cobra.Command {
-	var host string
+	var host, password string
 	cmd := &cobra.Command{
 		Use:   "pair",
 		Short: "Register this computer with the controller",
 		Long: `Register this computer with the controller.
 
 You need the system password that was set when the controller was installed, and
-access to the button on the front of the controller. --host is needed the first
+access to the button on the front of the controller. Press it briefly on a
+Controller II. On the first generation, hold it until the LEDs flash. --host is needed the first
 time, and again if the controller's address changes.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -34,22 +41,33 @@ time, and again if the controller's address changes.`,
 			if err != nil {
 				return err
 			}
-			password, err := askPassword(cmd)
+			if !cmd.Flags().Changed("password") {
+				if password, err = askPassword(cmd); err != nil {
+					return err
+				}
+			}
+			if password == "" {
+				return errors.New("the password is empty")
+			}
+			cmd.PrintErrln("Now press the controller's button. Controller II: one short press. First generation: hold until the LEDs flash.")
+			cmd.PrintErrf("Waiting up to %s for pairing mode...\n", pairingTimeout)
+			ctx, cancel := context.WithTimeout(cmd.Context(), pairingTimeout)
+			defer cancel()
+			err = client.RegisterWhenReady(ctx, password, pairingInterval)
+			if errors.Is(err, shc.ErrWrongPassword) {
+				// The length reveals typing, quoting and clipboard mistakes.
+				return fmt.Errorf("pairing failed: %w; the password sent had %d characters, check that this is right and that it is not your Bosch account password",
+					err, utf8.RuneCountInString(password))
+			}
 			if err != nil {
-				return err
-			}
-			cmd.PrintErr("Press the controller's button until its LEDs flash, then press Enter here. ")
-			if _, err := bufio.NewReader(os.Stdin).ReadString('\n'); err != nil {
-				return fmt.Errorf("waiting for Enter: %w", err)
-			}
-			if err := client.Register(cmd.Context(), password); err != nil {
-				return fmt.Errorf("pairing failed (a TLS certificate error usually means that the LEDs were not flashing): %w", err)
+				return fmt.Errorf("pairing failed: %w", err)
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "Paired.")
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&host, "host", "", "IP address or host name of the controller")
+	cmd.Flags().StringVar(&password, "password", "", "system password; asked for if not set, which keeps it out of the shell history")
 	return cmd
 }
 
@@ -81,9 +99,6 @@ func askPassword(cmd *cobra.Command) (string, error) {
 	cmd.PrintErrln()
 	if err != nil {
 		return "", fmt.Errorf("reading password, which needs a terminal: %w", err)
-	}
-	if len(password) == 0 {
-		return "", errors.New("the password is empty")
 	}
 	return string(password), nil
 }
