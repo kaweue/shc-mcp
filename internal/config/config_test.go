@@ -10,12 +10,14 @@ import (
 	"github.com/kaweue/shc-mcp/internal/shc"
 )
 
+func generate() (certPEM, keyPEM []byte, err error) { return shc.GenerateCertificate("oss_test") }
+
 func TestSaveAndLoad(t *testing.T) {
 	dir := Dir(filepath.Join(t.TempDir(), "new"))
 	if _, err := dir.Load(); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("got error %v, want ErrNotConfigured", err)
 	}
-	want := Config{Host: "192.0.2.1", ControllerID: "id"}
+	want := Config{Host: "192.0.2.1", ControllerID: "id", ClientID: "client"}
 	if err := dir.Save(want); err != nil {
 		t.Fatal(err)
 	}
@@ -26,11 +28,11 @@ func TestSaveAndLoad(t *testing.T) {
 
 func TestEnsureCertificate(t *testing.T) {
 	dir := Dir(filepath.Join(t.TempDir(), "new"))
-	first, err := dir.EnsureCertificate(shc.GenerateCertificate)
+	first, err := dir.EnsureCertificate(generate)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := dir.EnsureCertificate(shc.GenerateCertificate)
+	second, err := dir.EnsureCertificate(generate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +53,7 @@ func TestEnsureCertificateKeepsLoneKey(t *testing.T) {
 	if err := os.WriteFile(dir.path(keyFile), []byte("key"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dir.EnsureCertificate(shc.GenerateCertificate); err == nil {
+	if _, err := dir.EnsureCertificate(generate); err == nil {
 		t.Error("expected an error when only the key exists")
 	}
 	if data, _ := os.ReadFile(dir.path(keyFile)); string(data) != "key" {

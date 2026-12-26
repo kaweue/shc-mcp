@@ -13,14 +13,16 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 )
 
 // Bosch's terms require the "oss_" and "OSS " prefixes and the restricted role.
 const (
-	clientID   = "oss_shc_mcp"
-	clientName = "OSS shc_mcp"
-	clientRole = "ROLE_RESTRICTED_CLIENT"
+	clientIDPrefix   = "oss_"
+	clientNamePrefix = "OSS "
+	projectName      = "shc_mcp"
+	clientRole       = "ROLE_RESTRICTED_CLIENT"
 
 	certificateValidity = 10 * 365 * 24 * time.Hour
 )
@@ -39,10 +41,20 @@ type registration struct {
 	Certificate string `json:"certificate"`
 }
 
+// NewClientID returns a new ID, so that several computers can register with the same controller.
+func NewClientID() string {
+	suffix := make([]byte, 4)
+	rand.Read(suffix) // never fails
+	return fmt.Sprintf("%s%s_%x", clientIDPrefix, projectName, suffix)
+}
+
 // Register makes the controller accept this client's certificate. The
 // controller must be in pairing mode, which its front button starts, or else
 // Register returns ErrNotInPairingMode without having sent the password.
 func (c *Client) Register(ctx context.Context, systemPassword string) error {
+	if c.clientID == "" {
+		return errors.New("client ID is required")
+	}
 	header := http.Header{}
 	header.Set("Systempassword", base64.StdEncoding.EncodeToString([]byte(systemPassword)))
 	// The controller expects the PEM body on a single line, with carriage returns around it.
@@ -51,8 +63,8 @@ func (c *Client) Register(ctx context.Context, systemPassword string) error {
 		"\r-----END CERTIFICATE-----"
 	err := c.do(ctx, http.MethodPost, c.registerURL, header, registration{
 		Type:        "client",
-		ID:          clientID,
-		Name:        clientName,
+		ID:          c.clientID,
+		Name:        clientNamePrefix + strings.TrimPrefix(c.clientID, clientIDPrefix),
 		PrimaryRole: clientRole,
 		Certificate: cert,
 	}, nil)
@@ -84,8 +96,8 @@ func (c *Client) RegisterWhenReady(ctx context.Context, systemPassword string, i
 	}
 }
 
-// GenerateCertificate returns a new self-signed client certificate and its private key, as PEM.
-func GenerateCertificate() (certPEM, keyPEM []byte, err error) {
+// GenerateCertificate returns a new self-signed certificate for the client and its private key, as PEM.
+func GenerateCertificate(clientID string) (certPEM, keyPEM []byte, err error) {
 	// The controller requires a 2048-bit RSA key.
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {

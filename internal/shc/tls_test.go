@@ -97,7 +97,7 @@ func TestClientChecksControllerID(t *testing.T) {
 // and still expects an unregistered client to send its certificate.
 func TestClientSendsUnannouncedCertificate(t *testing.T) {
 	newCert := func() tls.Certificate {
-		certPEM, keyPEM, err := GenerateCertificate()
+		certPEM, keyPEM, err := GenerateCertificate(testClientID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,7 +122,7 @@ func TestClientSendsUnannouncedCertificate(t *testing.T) {
 }
 
 func TestRegisterWhenReadyWaitsForPairingMode(t *testing.T) {
-	certPEM, keyPEM, err := GenerateCertificate()
+	certPEM, keyPEM, err := GenerateCertificate(testClientID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestRegisterWhenReadyWaitsForPairingMode(t *testing.T) {
 			return nil
 		}
 	})
-	client := &Client{http: newHTTPClient(root, "controller-1", cert), registerURL: "https://" + addr, certificate: cert}
+	client := &Client{http: newHTTPClient(root, "controller-1", cert), registerURL: "https://" + addr, clientID: testClientID, certificate: cert}
 
 	if err := client.Register(t.Context(), "secret"); !errors.Is(err, ErrNotInPairingMode) {
 		t.Errorf("got error %v, want ErrNotInPairingMode", err)

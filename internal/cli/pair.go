@@ -37,7 +37,7 @@ time, and again if the controller's address changes.`,
 			if err != nil {
 				return err
 			}
-			client, err := preparePairing(cmd.Context(), dir, host)
+			client, err := preparePairing(cmd.Context(), dir, host, shc.Identify)
 			if err != nil {
 				return err
 			}
@@ -71,26 +71,34 @@ time, and again if the controller's address changes.`,
 	return cmd
 }
 
-// preparePairing stores the controller's address, if host is set, and creates the client certificate if needed.
-func preparePairing(ctx context.Context, dir config.Dir, host string) (*shc.Client, error) {
-	var cfg config.Config
-	var err error
-	if host == "" {
-		cfg, err = dir.Load()
-	} else {
+type identifyFunc func(ctx context.Context, host string) (controllerID string, err error)
+
+// preparePairing completes and stores the configuration and creates the client
+// certificate if needed. An empty host keeps the configured one.
+func preparePairing(ctx context.Context, dir config.Dir, host string, identify identifyFunc) (*shc.Client, error) {
+	cfg, err := dir.Load()
+	if err != nil && (host == "" || !errors.Is(err, config.ErrNotConfigured)) {
+		return nil, err
+	}
+	if host != "" {
 		cfg.Host = host
-		if cfg.ControllerID, err = shc.Identify(ctx, host); err == nil {
-			err = dir.Save(cfg)
+		if cfg.ControllerID, err = identify(ctx, host); err != nil {
+			return nil, err
 		}
 	}
+	if cfg.ClientID == "" {
+		cfg.ClientID = shc.NewClientID()
+	}
+	if err := dir.Save(cfg); err != nil {
+		return nil, err
+	}
+	cert, err := dir.EnsureCertificate(func() (certPEM, keyPEM []byte, err error) {
+		return shc.GenerateCertificate(cfg.ClientID)
+	})
 	if err != nil {
 		return nil, err
 	}
-	cert, err := dir.EnsureCertificate(shc.GenerateCertificate)
-	if err != nil {
-		return nil, err
-	}
-	return shc.New(shc.Config{Host: cfg.Host, ControllerID: cfg.ControllerID, Certificate: cert})
+	return shc.New(shc.Config{Host: cfg.Host, ControllerID: cfg.ControllerID, ClientID: cfg.ClientID, Certificate: cert})
 }
 
 func askPassword(cmd *cobra.Command) (string, error) {

@@ -38,6 +38,9 @@ func TestTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer session.Close()
+	if session.InitializeResult().Instructions != instructions {
+		t.Error("the instructions were not sent")
+	}
 	call := func(name string, args map[string]any) (text string, isError bool) {
 		t.Helper()
 		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})

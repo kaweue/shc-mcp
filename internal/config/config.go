@@ -24,6 +24,8 @@ var ErrNotConfigured = errors.New("no controller configured, run the pair comman
 type Config struct {
 	Host         string `json:"host"`
 	ControllerID string `json:"controllerId"`
+	// ClientID is the ID this computer registers with.
+	ClientID string `json:"clientId"`
 }
 
 // Dir is a configuration directory.

@@ -9,14 +9,17 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+const testClientID = "oss_test"
 
 func newTestClient(t *testing.T, handler http.HandlerFunc) *Client {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return &Client{http: server.Client(), apiURL: server.URL, registerURL: server.URL + "/clients"}
+	return &Client{http: server.Client(), apiURL: server.URL, registerURL: server.URL + "/clients", clientID: testClientID}
 }
 
 func TestDevicesDecodesResponse(t *testing.T) {
@@ -68,7 +71,7 @@ func TestErrorResponse(t *testing.T) {
 }
 
 func TestRegisterRequest(t *testing.T) {
-	certPEM, keyPEM, err := GenerateCertificate()
+	certPEM, keyPEM, err := GenerateCertificate(testClientID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +87,7 @@ func TestRegisterRequest(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
 			t.Error(err)
 		}
-		if got.Type != "client" || got.ID != clientID || got.PrimaryRole != "ROLE_RESTRICTED_CLIENT" {
+		if got.Type != "client" || got.ID != testClientID || got.Name != "OSS test" || got.PrimaryRole != "ROLE_RESTRICTED_CLIENT" {
 			t.Errorf("got %+v", got)
 		}
 		w.WriteHeader(http.StatusCreated)
@@ -96,7 +99,7 @@ func TestRegisterRequest(t *testing.T) {
 }
 
 func TestGenerateCertificate(t *testing.T) {
-	certPEM, _, err := GenerateCertificate()
+	certPEM, _, err := GenerateCertificate(testClientID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,5 +120,15 @@ func TestRegisterWrongPassword(t *testing.T) {
 	client.certificate = tls.Certificate{Certificate: [][]byte{[]byte("certificate")}}
 	if err := client.RegisterWhenReady(t.Context(), "wrong", 0); !errors.Is(err, ErrWrongPassword) {
 		t.Errorf("got error %v, want ErrWrongPassword", err)
+	}
+}
+
+func TestNewClientID(t *testing.T) {
+	first, second := NewClientID(), NewClientID()
+	if !strings.HasPrefix(first, "oss_shc_mcp_") {
+		t.Errorf("got %q, Bosch requires the oss_ prefix and the project name", first)
+	}
+	if first == second {
+		t.Error("IDs must be unique")
 	}
 }

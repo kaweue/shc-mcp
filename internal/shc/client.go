@@ -33,6 +33,8 @@ type Config struct {
 	Host string
 	// ControllerID is the ID the controller must prove with its certificate. See Identify.
 	ControllerID string
+	// ClientID identifies this client when registering. Only Register needs it. See NewClientID.
+	ClientID string
 	// Certificate identifies this client. The controller only accepts it once registered.
 	Certificate tls.Certificate
 }
@@ -42,6 +44,7 @@ type Client struct {
 	http        *http.Client
 	apiURL      string
 	registerURL string
+	clientID    string
 	certificate tls.Certificate
 }
 
@@ -57,6 +60,7 @@ func New(cfg Config) (*Client, error) {
 		http:        newHTTPClient(boschRootFingerprint, cfg.ControllerID, cfg.Certificate),
 		apiURL:      "https://" + net.JoinHostPort(cfg.Host, apiPort) + "/smarthome",
 		registerURL: "https://" + net.JoinHostPort(cfg.Host, registerPort) + "/smarthome/clients",
+		clientID:    cfg.ClientID,
 		certificate: cfg.Certificate,
 	}, nil
 }

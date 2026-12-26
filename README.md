@@ -12,11 +12,18 @@ supported by Bosch.
 
 ## Install
 
-Requires Go 1.26 or later. In a clone of this repository, run:
+Requires Go 1.26 or later:
 
 ```sh
-go build -o shc-mcp ./cmd/shc-mcp
+go install github.com/kaweue/shc-mcp/cmd/shc-mcp@latest
 ```
+
+This puts `shc-mcp` in Go's program folder, usually `~/go/bin`, which must be on
+your `PATH`.
+
+Install and pair it on every computer that should use it. The computer must be
+able to reach the controller over the local network, so cloud sessions of an
+assistant cannot use it.
 
 ## Pair with your controller
 
@@ -24,7 +31,7 @@ You need the controller's IP address, the system password chosen when it was
 set up, and access to the button on its front.
 
 ```sh
-./shc-mcp pair --host 192.0.2.10
+shc-mcp pair --host 192.0.2.10
 ```
 
 When it asks you to, press the button: briefly on a Controller II, or until the
@@ -34,18 +41,19 @@ To pass the password without a prompt, add `--password 'YOUR_PASSWORD'`. Keep th
 single quotes, or the shell may change special characters. Typed that way, the
 password ends up in your shell history.
 
-This creates a client certificate and registers it with the controller. The
-password is not stored. The certificate, its private key and the controller's
-address are kept in `~/.config/shc-mcp`. Keep the private key
-secret: with it, anyone on your network can control your devices.
+This creates a client certificate and registers it with the controller, under an
+ID that is unique to this computer. The password is not stored. The certificate,
+its private key and the controller's address are kept in `~/.config/shc-mcp`.
+Keep the private key secret: with it, anyone on your network can control your
+devices.
 
 ## Use the command line
 
 ```sh
-./shc-mcp plug list
-./shc-mcp plug on "Desk lamp"
-./shc-mcp plug off "Desk lamp"
-./shc-mcp device list
+shc-mcp plug list
+shc-mcp plug on "Desk lamp"
+shc-mcp plug off "Desk lamp"
+shc-mcp device list
 ```
 
 ## Use it as an MCP server
@@ -54,7 +62,7 @@ secret: with it, anyone on your network can control your devices.
 Claude Code:
 
 ```sh
-claude mcp add --scope user shc -- "$PWD/shc-mcp" mcp
+claude mcp add --scope user shc -- shc-mcp mcp
 ```
 
 | Tool | Purpose |
@@ -65,7 +73,13 @@ claude mcp add --scope user shc -- "$PWD/shc-mcp" mcp
 Switching a plug cuts or restores power to whatever is connected to it. Think
 twice before letting an assistant do that unattended.
 
-## Code layout
+## Development
+
+```sh
+go build -o shc-mcp ./cmd/shc-mcp
+go test ./...
+```
+
 
 | Package | Responsibility |
 |---|---|
@@ -85,7 +99,7 @@ The API client is written by hand on purpose. Bosch publishes OpenAPI files, but
 do not allow sharing modified or derived versions of its documentation, which
 generated code may well be.
 
-Run the tests with `go test ./...`.
+Conventions are in [AGENTS.md](AGENTS.md), for people and coding agents alike.
 
 ## License
 
