@@ -8,8 +8,9 @@ controller directly over the local network.
 This is an unofficial hobby project. It is not affiliated with, endorsed by or
 supported by Bosch.
 
-> **Status:** early. Tested with a Controller II and a compact smart plug.
-> First-generation controllers are untested.
+> **Status:** early. Tested with a Controller II, a compact smart plug and a light
+> on a Light/Shutter Control II. Dimmers, first-generation light switches and
+> first-generation controllers are untested.
 
 ## Install
 
