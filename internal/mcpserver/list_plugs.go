@@ -9,7 +9,7 @@ import (
 )
 
 type listPlugsOutput struct {
-	Plugs []smarthome.Plug `json:"plugs"`
+	Plugs []smarthome.Switchable `json:"plugs"`
 }
 
 func registerListPlugs(server *mcp.Server, service Service) {

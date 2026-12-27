@@ -17,7 +17,7 @@ func newPlugSwitchCommand(a *app, name string, on bool) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return printPlugs(cmd.OutOrStdout(), plug)
+			return printSwitchables(cmd.OutOrStdout(), plug)
 		},
 	}
 }

@@ -1,6 +1,6 @@
 # shc-mcp
 
-Control smart plugs on a Bosch Smart Home Controller from the command line, or
+Control lights and smart plugs on a Bosch Smart Home Controller from the command line, or
 let an AI assistant do it through the [Model Context Protocol](https://modelcontextprotocol.io).
 It talks to the controller directly over the local network.
 
@@ -53,6 +53,9 @@ devices.
 shc-mcp plug list
 shc-mcp plug on "Desk lamp"
 shc-mcp plug off "Desk lamp"
+shc-mcp light list
+shc-mcp light on "Ceiling"
+shc-mcp light off "Ceiling"
 shc-mcp device list
 ```
 
@@ -69,6 +72,8 @@ claude mcp add --scope user shc -- shc-mcp mcp
 |---|---|
 | `list_smart_plugs` | List plugs with room, availability and state |
 | `set_smart_plug` | Turn one plug on or off |
+| `list_lights` | List lights with room, availability and state |
+| `set_light` | Turn one light on or off |
 
 Switching a plug cuts or restores power to whatever is connected to it. Think
 twice before letting an assistant do that unattended.

@@ -34,6 +34,7 @@ func New() *cobra.Command {
 		newPairCommand(a),
 		newDeviceCommand(a),
 		newPlugCommand(a),
+		newLightCommand(a),
 		newMCPCommand(a),
 	)
 	return root

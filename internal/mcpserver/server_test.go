@@ -13,18 +13,30 @@ import (
 type fakeService struct {
 	ref string
 	on  bool
+
+	light   string
+	lightOn bool
 }
 
-func (f *fakeService) Plugs(context.Context) ([]smarthome.Plug, error) {
-	return []smarthome.Plug{{ID: "p1", Name: "Lamp", State: "OFF"}}, nil
+func (f *fakeService) Plugs(context.Context) ([]smarthome.Switchable, error) {
+	return []smarthome.Switchable{{ID: "p1", Name: "Lamp", State: "OFF"}}, nil
 }
 
-func (f *fakeService) SetPlug(_ context.Context, ref string, on bool) (smarthome.Plug, error) {
+func (f *fakeService) SetPlug(_ context.Context, ref string, on bool) (smarthome.Switchable, error) {
 	if ref == "missing" {
-		return smarthome.Plug{}, smarthome.ErrPlugNotFound
+		return smarthome.Switchable{}, smarthome.ErrNotFound
 	}
 	f.ref, f.on = ref, on
-	return smarthome.Plug{ID: "p1", Name: "Lamp", State: "ON"}, nil
+	return smarthome.Switchable{ID: "p1", Name: "Lamp", State: "ON"}, nil
+}
+
+func (f *fakeService) Lights(context.Context) ([]smarthome.Switchable, error) {
+	return []smarthome.Switchable{{ID: "l1", Name: "LED", State: "OFF"}}, nil
+}
+
+func (f *fakeService) SetLight(_ context.Context, ref string, on bool) (smarthome.Switchable, error) {
+	f.light, f.lightOn = ref, on
+	return smarthome.Switchable{ID: "l1", Name: "LED", State: "ON"}, nil
 }
 
 func TestTools(t *testing.T) {
@@ -55,6 +67,12 @@ func TestTools(t *testing.T) {
 	}
 	if text, isError := call("set_smart_plug", map[string]any{"plug": "Lamp", "on": true}); isError || service.ref != "Lamp" || !service.on {
 		t.Errorf("set_smart_plug: %s, service got %+v", text, service)
+	}
+	if text, isError := call("list_lights", map[string]any{}); isError || !strings.Contains(text, `"LED"`) {
+		t.Errorf("list_lights: %s", text)
+	}
+	if text, isError := call("set_light", map[string]any{"light": "LED", "on": true}); isError || service.light != "LED" || !service.lightOn {
+		t.Errorf("set_light: %s, service got %+v", text, service)
 	}
 	if text, isError := call("set_smart_plug", map[string]any{"plug": "missing", "on": true}); !isError || !strings.Contains(text, "not found") {
 		t.Errorf("a failure must reach the model as a tool error, got: %s", text)

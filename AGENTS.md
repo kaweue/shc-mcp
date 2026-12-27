@@ -1,6 +1,6 @@
 # Working on shc-mcp
 
-A command line tool and MCP server for smart plugs on a Bosch Smart Home
+A command line tool and MCP server for lights and smart plugs on a Bosch Smart Home
 Controller. See the package table in [README.md](README.md) for the code layout.
 
 ## Rules
@@ -42,5 +42,7 @@ go test -race ./...
 - `401` when registering means that the system password is wrong.
 - Switching is accepted before it has happened, so read the state back.
 - IDs of child devices contain `#`, which must be escaped in URLs.
-- Lights and relays have a `PowerSwitch` service too, so plugs are recognised by
-  model.
+- Plugs, lights and relays all have a `PowerSwitch` service, so they are told
+  apart by model. See `kind` in `internal/smarthome/switchables.go`.
+- A light module is a parent device without a switch. Its outputs are child
+  devices, and those are the lights.
