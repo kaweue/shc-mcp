@@ -1,8 +1,9 @@
 # shc-mcp
 
-Control lights and smart plugs on a Bosch Smart Home Controller from the command line, or
-let an AI assistant do it through the [Model Context Protocol](https://modelcontextprotocol.io).
-It talks to the controller directly over the local network.
+Control lights and smart plugs on a Bosch Smart Home Controller from the command
+line, or let an AI assistant do it through the
+[Model Context Protocol](https://modelcontextprotocol.io). It talks to the
+controller directly over the local network.
 
 This is an unofficial hobby project. It is not affiliated with, endorsed by or
 supported by Bosch.
@@ -84,7 +85,6 @@ twice before letting an assistant do that unattended.
 go build -o shc-mcp ./cmd/shc-mcp
 go test ./...
 ```
-
 
 | Package | Responsibility |
 |---|---|
